@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "Work": {
+      "title": "Portfolio Work",
+      "description": "A photography or graphic design portfolio item with image, description, and exhibition metadata.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Title of the portfolio work.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "Curatorial story or description of the work.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "description": "Discipline category of the work.",
+          "enum": ["Fotografi", "Desain Grafis", "Seni Visual"],
+          "maxLength": 40
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Image asset path, HTTPS URL, or compressed WebP/JPEG data URL.",
+          "minLength": 1,
+          "maxLength": 700000
+        },
+        "location": {
+          "type": "string",
+          "description": "Location where the photo was captured or project created.",
+          "maxLength": 120
+        },
+        "year": {
+          "type": "string",
+          "description": "Year of creation.",
+          "maxLength": 20
+        },
+        "cameraMeta": {
+          "type": "string",
+          "description": "Optional camera/medium metadata (e.g. Golden Hour · 35mm).",
+          "maxLength": 120
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the work is highlighted in the featured editorial showcase."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the work is visible to public portfolio visitors."
+        },
+        "displayOrder": {
+          "type": "integer",
+          "description": "Sort order integer for exhibition layout."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the portfolio owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "imageUrl",
+        "location",
+        "year",
+        "cameraMeta",
+        "featured",
+        "published",
+        "displayOrder",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Profile": {
+      "title": "Portfolio Owner Profile",
+      "description": "Public portfolio biography, education history, organizational experience, skills, and hobbies.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "instagram": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "education": {
+          "type": "array",
+          "description": "Bounded list of education entries (max 10)."
+        },
+        "experience": {
+          "type": "array",
+          "description": "Bounded list of organizational/work experiences (max 10)."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Bounded list of core skills (max 10)."
+        },
+        "hobbies": {
+          "type": "array",
+          "description": "Bounded list of personal hobbies (max 10)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "displayName",
+        "tagline",
+        "bio",
+        "location",
+        "email",
+        "instagram",
+        "education",
+        "experience",
+        "skills",
+        "hobbies",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Admin Allowlist Record",
+      "description": "Tracks explicit admin privileges for the portfolio owner.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner"],
+          "maxLength": 20
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/works/{workId}": {
+      "schema": {
+        "$ref": "#/entities/Work"
+      },
+      "description": "Portfolio works (photography & graphic design) managed exclusively by the verified owner admin."
+    },
+    "/profile/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/Profile"
+      },
+      "description": "Portfolio owner biographical profile and CV highlights."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Owner-only admin authorization records."
+    }
+  }
+}

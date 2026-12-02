@@ -1,0 +1,185 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'mjesrikhirul@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200));
+    }
+
+    function isValidWork(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'category', 'imageUrl',
+          'location', 'year', 'cameraMeta', 'featured',
+          'published', 'displayOrder', 'authorUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'category', 'imageUrl',
+          'location', 'year', 'cameraMeta', 'featured',
+          'published', 'displayOrder', 'authorUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.title, 1, 120) &&
+        isValidString(data.description, 1, 2000) &&
+        data.category in ['Fotografi', 'Desain Grafis', 'Seni Visual'] &&
+        isValidString(data.imageUrl, 1, 700000) &&
+        isValidString(data.location, 0, 120) &&
+        isValidString(data.year, 0, 20) &&
+        isValidString(data.cameraMeta, 0, 120) &&
+        data.featured is bool &&
+        data.published is bool &&
+        data.displayOrder is int &&
+        data.displayOrder >= 0 &&
+        data.displayOrder <= 10000 &&
+        isValidId(data.authorUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'displayName', 'tagline', 'bio', 'location',
+          'email', 'instagram', 'education', 'experience',
+          'skills', 'hobbies', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'displayName', 'tagline', 'bio', 'location',
+          'email', 'instagram', 'education', 'experience',
+          'skills', 'hobbies', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidString(data.displayName, 1, 100) &&
+        isValidString(data.tagline, 1, 240) &&
+        isValidString(data.bio, 1, 2000) &&
+        isValidString(data.location, 0, 120) &&
+        isValidString(data.email, 0, 150) &&
+        isValidString(data.instagram, 0, 120) &&
+        isValidStringList(data.education, 10) &&
+        isValidStringList(data.experience, 10) &&
+        isValidStringList(data.skills, 10) &&
+        isValidStringList(data.hobbies, 10) &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'updatedAt']) &&
+        isValidString(data.email, 3, 150) &&
+        data.role == 'owner' &&
+        data.updatedAt is timestamp;
+    }
+
+    match /works/{workId} {
+      allow get: if isValidId(workId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(workId) &&
+        isValidWork(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedUser() &&
+        isValidId(workId) &&
+        isValidWork(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'imageUrl',
+          'location', 'year', 'cameraMeta', 'featured',
+          'published', 'displayOrder', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(workId) && isAdmin();
+    }
+
+    match /profile/{profileId} {
+      allow get: if isValidId(profileId) && (profileId == 'main' || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(profileId) &&
+        profileId == 'main' &&
+        isValidProfile(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedUser() &&
+        isValidId(profileId) &&
+        profileId == 'main' &&
+        isValidProfile(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'tagline', 'bio', 'location',
+          'email', 'instagram', 'education', 'experience',
+          'skills', 'hobbies', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isBootstrappedAdmin();
+      allow update: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isBootstrappedAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+  }
+}

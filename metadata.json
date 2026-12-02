@@ -1,0 +1,6 @@
+{
+  "name": "Portofolio M. Jesri Khirul",
+  "description": "Website portofolio fotografi dan desain grafis milik M. Jesri Khirul dengan galeri editorial dan ruang admin terproteksi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
