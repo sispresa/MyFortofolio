@@ -56,6 +56,26 @@ function PortfolioApp() {
   }, []);
 
   useEffect(() => {
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    const canonicalLink = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalLink) {
+      canonicalLink.href = canonicalUrl;
+    }
+    const ogUrlMeta = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (ogUrlMeta) {
+      ogUrlMeta.content = canonicalUrl;
+    }
+    const robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (currentView === 'admin') {
+      document.title = `Ruang Admin — ${profile.displayName}`;
+      if (robotsMeta) robotsMeta.content = 'noindex, nofollow';
+    } else {
+      document.title = `${profile.displayName} — Portofolio Fotografi & Desain Pamflet`;
+      if (robotsMeta) robotsMeta.content = 'index, follow, max-image-preview:large';
+    }
+  }, [currentView, profile.displayName]);
+
+  useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
