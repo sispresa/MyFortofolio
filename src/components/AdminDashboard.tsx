@@ -15,10 +15,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { DEFAULT_PROFILE } from '../data/defaultPortfolio';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { DEFAULT_AVATAR_URL, DEFAULT_PROFILE } from '../data/defaultPortfolio';
 import { ADMIN_EMAIL, auth, googleProvider } from '../firebase';
 import {
+  checkProfileExists,
   createWork,
   deleteWork,
   saveProfile,
@@ -100,15 +101,18 @@ export function AdminDashboard({
   const [seeding, setSeeding] = useState(false);
 
   const [profileForm, setProfileForm] = useState<PortfolioProfile>(currentProfile);
+  const [compressingAvatar, setCompressingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  const autoSyncAttemptedRef = useRef(false);
 
   useEffect(() => {
     setProfileForm(currentProfile);
   }, [currentProfile]);
 
   useEffect(() => {
-    if (!isOwner) {
+    if (!isOwner || !user) {
       setAdminWorks([]);
       setLoadingWorks(false);
       return;
@@ -119,6 +123,22 @@ export function AdminDashboard({
       (works) => {
         setAdminWorks(works);
         setLoadingWorks(false);
+
+        if (works.length === 0 && !autoSyncAttemptedRef.current) {
+          autoSyncAttemptedRef.current = true;
+          checkProfileExists()
+            .then((exists) => {
+              if (!exists) {
+                return seedInitialPortfolio(user.uid).then(() => {
+                  showToast('Data awal otomatis disinkronkan ke semua perangkat.');
+                });
+              }
+              return undefined;
+            })
+            .catch(() => {
+              // Silent fallback; manual button remains available
+            });
+        }
       },
       (err) => {
         setLoadingWorks(false);
@@ -126,7 +146,7 @@ export function AdminDashboard({
       }
     );
     return () => unsub();
-  }, [isOwner]);
+  }, [isOwner, user]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -285,6 +305,25 @@ export function AdminDashboard({
     }
   };
 
+  const handleAvatarFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setProfileError(null);
+    setCompressingAvatar(true);
+    try {
+      const result = await compressImageToDataUrl(file);
+      setProfileForm((prev) => ({ ...prev, avatarUrl: result.dataUrl }));
+      showToast('Foto profil siap. Klik "Simpan Perubahan Profil" untuk menerapkan.');
+    } catch (err) {
+      setProfileError(
+        err instanceof Error ? err.message : 'Gagal memproses foto profil.'
+      );
+    } finally {
+      setCompressingAvatar(false);
+      event.target.value = '';
+    }
+  };
+
   const handleSaveProfile = async (event: FormEvent) => {
     event.preventDefault();
     if (!user) return;
@@ -333,9 +372,9 @@ export function AdminDashboard({
 
   if (!authReady) {
     return (
-      <div className="min-h-[calc(100vh-72px)] bg-[#F7F6F2] flex items-center justify-center p-6">
-        <div className="flex items-center gap-3 text-sm text-[#54514B]">
-          <Loader2 className="w-4 h-4 animate-spin" />
+      <div className="min-h-[calc(100vh-72px)] bg-[#0F0F0E] flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 text-sm text-[#B8B2A6]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#D4AE60]" />
           <span>Memeriksa sesi autentikasi...</span>
         </div>
       </div>
@@ -344,26 +383,26 @@ export function AdminDashboard({
 
   if (!user) {
     return (
-      <div className="min-h-[calc(100vh-72px)] bg-[#F7F6F2] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-[#E6E3DC] rounded-2xl p-8 sm:p-10 shadow-[0_8px_30px_rgb(24,23,21,0.04)]">
-          <div className="w-11 h-11 rounded-xl bg-[#F7F6F2] border border-[#E6E3DC] flex items-center justify-center mb-6">
-            <Lock className="w-5 h-5 text-[#181715]" />
+      <div className="min-h-[calc(100vh-72px)] bg-[#0F0F0E] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-[#171614] border border-[#2C2A25] rounded-2xl p-8 sm:p-10 shadow-2xl">
+          <div className="w-11 h-11 rounded-xl bg-[#22201C] border border-[#322F2A] flex items-center justify-center mb-6">
+            <Lock className="w-5 h-5 text-[#D4AE60]" />
           </div>
 
-          <p className="text-xs text-[#78746C] font-mono-tabular mb-2">
+          <p className="text-xs text-[#D4AE60] font-mono-tabular mb-2">
             Akses Terproteksi
           </p>
-          <h1 className="font-display text-3xl font-semibold text-[#181715] mb-3">
+          <h1 className="font-display text-3xl font-semibold text-[#F5F2EB] mb-3">
             Ruang Admin Portofolio
           </h1>
-          <p className="text-sm text-[#54514B] leading-relaxed mb-6">
+          <p className="text-sm text-[#B8B2A6] leading-relaxed mb-6">
             Halaman ini dikhususkan hanya untuk pemilik portofolio (
-            <span className="font-medium text-[#181715]">{ADMIN_EMAIL}</span>)
-            untuk menambah foto karya, menulis deskripsi, dan mengelola profil.
+            <span className="font-medium text-[#F5F2EB]">{ADMIN_EMAIL}</span>)
+            untuk menambah foto karya, menulis deskripsi, dan memperbarui profil di semua perangkat.
           </p>
 
           {authError && (
-            <div className="mb-5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed">
+            <div className="mb-5 p-3.5 rounded-lg bg-red-950/60 border border-red-800/60 text-xs text-red-200 leading-relaxed">
               {authError}
             </div>
           )}
@@ -372,7 +411,7 @@ export function AdminDashboard({
             type="button"
             onClick={handleGoogleSignIn}
             disabled={authBusy}
-            className="w-full py-3 px-5 min-h-[44px] text-sm font-medium text-white bg-[#1E3A5F] rounded-lg hover:bg-[#162C49] disabled:opacity-60 transition-colors flex items-center justify-center gap-2.5 cursor-pointer"
+            className="w-full py-3 px-5 min-h-[44px] text-sm font-semibold text-[#111110] bg-[#D4AE60] rounded-lg hover:bg-[#E0BE76] disabled:opacity-60 transition-colors flex items-center justify-center gap-2.5 cursor-pointer"
           >
             {authBusy ? (
               <>
@@ -387,7 +426,7 @@ export function AdminDashboard({
           <button
             type="button"
             onClick={onBackToPublic}
-            className="mt-4 w-full py-2.5 px-4 min-h-[44px] text-xs font-medium text-[#54514B] hover:text-[#181715] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="mt-4 w-full py-2.5 px-4 min-h-[44px] text-xs font-medium text-[#A8A298] hover:text-[#F5F2EB] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Galeri Portofolio</span>
@@ -399,30 +438,30 @@ export function AdminDashboard({
 
   if (!isOwner) {
     return (
-      <div className="min-h-[calc(100vh-72px)] bg-[#F7F6F2] flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-[#E6E3DC] rounded-2xl p-8 sm:p-10 shadow-[0_8px_30px_rgb(24,23,21,0.04)]">
-          <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center mb-6">
-            <ShieldAlert className="w-5 h-5 text-red-600" />
+      <div className="min-h-[calc(100vh-72px)] bg-[#0F0F0E] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-[#171614] border border-[#2C2A25] rounded-2xl p-8 sm:p-10 shadow-2xl">
+          <div className="w-11 h-11 rounded-xl bg-red-950/70 border border-red-800/60 flex items-center justify-center mb-6">
+            <ShieldAlert className="w-5 h-5 text-red-400" />
           </div>
 
-          <p className="text-xs text-red-600 font-medium mb-2">
+          <p className="text-xs text-red-400 font-medium mb-2">
             Akses Ditolak
           </p>
-          <h1 className="font-display text-3xl font-semibold text-[#181715] mb-3">
+          <h1 className="font-display text-3xl font-semibold text-[#F5F2EB] mb-3">
             Bukan Akun Pemilik
           </h1>
-          <p className="text-sm text-[#54514B] leading-relaxed mb-6">
+          <p className="text-sm text-[#B8B2A6] leading-relaxed mb-6">
             Anda masuk sebagai{' '}
-            <span className="font-medium text-[#181715]">{user.email}</span>.
+            <span className="font-medium text-[#F5F2EB]">{user.email}</span>.
             Halaman admin hanya dapat diakses oleh akun pemilik resmi (
-            <span className="font-medium text-[#181715]">{ADMIN_EMAIL}</span>).
+            <span className="font-medium text-[#F5F2EB]">{ADMIN_EMAIL}</span>).
           </p>
 
           <div className="flex flex-col gap-3">
             <button
               type="button"
               onClick={handleSignOut}
-              className="w-full py-2.5 px-4 min-h-[44px] text-sm font-medium text-white bg-[#181715] rounded-lg hover:bg-[#2F2D29] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 min-h-[44px] text-sm font-semibold text-[#111110] bg-[#D4AE60] rounded-lg hover:bg-[#E0BE76] transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Keluar &amp; Ganti Akun</span>
@@ -430,7 +469,7 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={onBackToPublic}
-              className="w-full py-2.5 px-4 min-h-[44px] text-xs font-medium text-[#54514B] hover:text-[#181715] transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 min-h-[44px] text-xs font-medium text-[#A8A298] hover:text-[#F5F2EB] transition-colors cursor-pointer"
             >
               Kembali ke Galeri Publik
             </button>
@@ -447,7 +486,7 @@ export function AdminDashboard({
   });
 
   return (
-    <div className="min-h-[calc(100vh-72px)] bg-[#F7F6F2] py-10 lg:py-14">
+    <div className="min-h-[calc(100vh-72px)] bg-[#F3EFE7] py-10 lg:py-14">
       <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-10">
         {/* Studio Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-[#E6E3DC]">
@@ -467,7 +506,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[40px] text-xs font-medium text-white bg-[#1E3A5F] rounded-lg hover:bg-[#162C49] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[40px] text-xs font-medium text-white bg-[#181715] rounded-lg hover:bg-[#2C2A25] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tambah Karya Baru</span>
@@ -639,7 +678,7 @@ export function AdminDashboard({
                     </div>
 
                     {imageSourceMode === 'upload' ? (
-                      <label className="block border border-dashed border-[#C9C4B9] rounded-xl p-5 text-center hover:border-[#1E3A5F] transition-colors cursor-pointer bg-[#F7F6F2]/70">
+                      <label className="block border border-dashed border-[#C9C4B9] rounded-xl p-5 text-center hover:border-[#181715] transition-colors cursor-pointer bg-[#F3EFE7]/70">
                         <input
                           type="file"
                           accept="image/*"
@@ -648,7 +687,7 @@ export function AdminDashboard({
                         />
                         {compressing ? (
                           <div className="py-4 flex flex-col items-center gap-2 text-xs text-[#54514B]">
-                            <Loader2 className="w-5 h-5 animate-spin text-[#1E3A5F]" />
+                            <Loader2 className="w-5 h-5 animate-spin text-[#181715]" />
                             <span>Mengoptimalkan ukuran foto...</span>
                           </div>
                         ) : (
@@ -675,7 +714,7 @@ export function AdminDashboard({
                             }))
                           }
                           placeholder="https://... atau /assets/mutiara-beach.jpg"
-                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         />
                       </div>
                     )}
@@ -725,7 +764,7 @@ export function AdminDashboard({
                             }))
                           }
                           placeholder="Contoh: Senja di Pantai Mutiara"
-                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         />
                       </div>
 
@@ -741,7 +780,7 @@ export function AdminDashboard({
                               category: e.target.value as WorkCategory,
                             }))
                           }
-                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         >
                           {WORK_CATEGORIES.map((cat) => (
                             <option key={cat} value={cat}>
@@ -774,7 +813,7 @@ export function AdminDashboard({
                           }))
                         }
                         placeholder="Ceritakan konsep, momen pengambilan gambar, atau proses kreatif di balik karya ini..."
-                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F] leading-relaxed"
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715] leading-relaxed"
                       />
                     </div>
 
@@ -794,7 +833,7 @@ export function AdminDashboard({
                             }))
                           }
                           placeholder="Contoh: Pagatan"
-                          className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         />
                       </div>
 
@@ -813,7 +852,7 @@ export function AdminDashboard({
                             }))
                           }
                           placeholder="2025"
-                          className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         />
                       </div>
 
@@ -832,7 +871,7 @@ export function AdminDashboard({
                               displayOrder: Number(e.target.value) || 0,
                             }))
                           }
-                          className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         />
                       </div>
                     </div>
@@ -852,7 +891,7 @@ export function AdminDashboard({
                           }))
                         }
                         placeholder="Contoh: Natural Light · Adobe Photoshop / 35mm"
-                        className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                        className="w-full px-3.5 py-2 text-sm bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                       />
                     </div>
 
@@ -867,7 +906,7 @@ export function AdminDashboard({
                               published: e.target.checked,
                             }))
                           }
-                          className="w-4 h-4 rounded accent-[#1E3A5F]"
+                          className="w-4 h-4 rounded accent-[#181715]"
                         />
                         <span>Publikasikan di galeri utama</span>
                       </label>
@@ -882,7 +921,7 @@ export function AdminDashboard({
                               featured: e.target.checked,
                             }))
                           }
-                          className="w-4 h-4 rounded accent-[#1E3A5F]"
+                          className="w-4 h-4 rounded accent-[#181715]"
                         />
                         <span>Tandai sebagai karya pilihan</span>
                       </label>
@@ -899,7 +938,7 @@ export function AdminDashboard({
                       <button
                         type="submit"
                         disabled={savingWork || compressing}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium text-white bg-[#1E3A5F] rounded-lg hover:bg-[#162C49] disabled:opacity-60 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium text-white bg-[#181715] rounded-lg hover:bg-[#2C2A25] disabled:opacity-60 transition-colors cursor-pointer"
                       >
                         {savingWork ? (
                           <>
@@ -1090,6 +1129,85 @@ export function AdminDashboard({
               </div>
             )}
 
+            {/* Editable Profile Photo Card */}
+            <div className="bg-[#F3EFE7] border border-[#E6E3DC] rounded-xl p-5 flex flex-col sm:flex-row gap-6 items-start sm:items-center">
+              <div className="w-24 sm:w-28 aspect-[3/4] rounded-xl overflow-hidden bg-white border border-[#DCD8CE] shrink-0">
+                <ResilientImage
+                  src={profileForm.avatarUrl}
+                  alt={profileForm.displayName}
+                  className="w-full h-full object-cover object-top"
+                  fallbackTitle={profileForm.displayName}
+                />
+              </div>
+
+              <div className="flex-1 w-full space-y-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#181715]">
+                    Foto Profil Portofolio
+                  </h3>
+                  <p className="text-xs text-[#78746C] mt-0.5">
+                    Anda bisa mengganti foto profil kapan saja dengan mengunggah file baru atau memakai tautan gambar.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#181715] rounded-lg hover:bg-[#2C2A25] transition-colors cursor-pointer">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFileChange}
+                      className="sr-only"
+                    />
+                    {compressingAvatar ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Memproses...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Ganti Foto Profil</span>
+                      </>
+                    )}
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProfileForm((p) => ({
+                        ...p,
+                        avatarUrl: DEFAULT_AVATAR_URL,
+                      }))
+                    }
+                    className="px-3.5 py-2 text-xs font-medium text-[#54514B] bg-white border border-[#DCD8CE] rounded-lg hover:bg-[#EFECE6] transition-colors cursor-pointer"
+                  >
+                    Pakai Foto Awal
+                  </button>
+                </div>
+
+                <div>
+                  <input
+                    type="text"
+                    maxLength={VALIDATION_LIMITS.AVATAR_URL_MAX}
+                    value={
+                      profileForm.avatarUrl.startsWith('data:image/')
+                        ? ''
+                        : profileForm.avatarUrl
+                    }
+                    onChange={(e) =>
+                      setProfileForm((p) => ({ ...p, avatarUrl: e.target.value }))
+                    }
+                    placeholder={
+                      profileForm.avatarUrl.startsWith('data:image/')
+                        ? 'Foto profil baru sudah dipilih dari perangkat Anda'
+                        : 'Atau tempel URL foto profil...'
+                    }
+                    className="w-full px-3 py-2 text-xs bg-white border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <label className="block text-xs font-semibold text-[#181715] mb-1.5">
@@ -1103,7 +1221,7 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setProfileForm((p) => ({ ...p, displayName: e.target.value }))
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                 />
               </div>
 
@@ -1118,7 +1236,7 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setProfileForm((p) => ({ ...p, location: e.target.value }))
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                 />
               </div>
 
@@ -1134,7 +1252,7 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setProfileForm((p) => ({ ...p, tagline: e.target.value }))
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                 />
               </div>
 
@@ -1150,7 +1268,7 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setProfileForm((p) => ({ ...p, bio: e.target.value }))
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                 />
               </div>
 
@@ -1165,7 +1283,7 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setProfileForm((p) => ({ ...p, email: e.target.value }))
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                 />
               </div>
 
@@ -1180,7 +1298,7 @@ export function AdminDashboard({
                   onChange={(e) =>
                     setProfileForm((p) => ({ ...p, instagram: e.target.value }))
                   }
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                 />
               </div>
             </div>
@@ -1203,7 +1321,7 @@ export function AdminDashboard({
                       <button
                         type="button"
                         onClick={() => addListItem(key)}
-                        className="text-xs font-medium text-[#1E3A5F] hover:underline cursor-pointer"
+                        className="text-xs font-medium text-[#181715] hover:underline cursor-pointer"
                       >
                         + Tambah Baris
                       </button>
@@ -1217,7 +1335,7 @@ export function AdminDashboard({
                           maxLength={VALIDATION_LIMITS.LIST_ITEM_MAX_CHARS}
                           value={item}
                           onChange={(e) => updateListField(key, idx, e.target.value)}
-                          className="flex-1 px-3 py-2 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#1E3A5F]"
+                          className="flex-1 px-3 py-2 text-sm border border-[#DCD8CE] rounded-lg focus:outline-none focus:border-[#181715]"
                         />
                         <button
                           type="button"
@@ -1238,7 +1356,7 @@ export function AdminDashboard({
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-medium text-white bg-[#1E3A5F] rounded-lg hover:bg-[#162C49] disabled:opacity-60 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-2.5 text-xs font-medium text-white bg-[#181715] rounded-lg hover:bg-[#2C2A25] disabled:opacity-60 transition-colors cursor-pointer"
               >
                 {savingProfile ? (
                   <>

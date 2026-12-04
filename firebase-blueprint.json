@@ -2,7 +2,7 @@
   "entities": {
     "Work": {
       "title": "Portfolio Work",
-      "description": "A photography or graphic design portfolio item with image, description, and exhibition metadata.",
+      "description": "A photography, pamphlet, or graphic design portfolio item with image, description, and exhibition metadata.",
       "type": "object",
       "properties": {
         "title": {
@@ -20,7 +20,7 @@
         "category": {
           "type": "string",
           "description": "Discipline category of the work.",
-          "enum": ["Fotografi", "Desain Grafis", "Seni Visual"],
+          "enum": ["Fotografi", "Pamflet", "Desain Grafis", "Seni Visual"],
           "maxLength": 40
         },
         "imageUrl": {
@@ -91,13 +91,18 @@
     },
     "Profile": {
       "title": "Portfolio Owner Profile",
-      "description": "Public portfolio biography, education history, organizational experience, skills, and hobbies.",
+      "description": "Public portfolio biography, editable profile photo, education history, organizational experience, skills, and hobbies.",
       "type": "object",
       "properties": {
         "displayName": {
           "type": "string",
           "minLength": 1,
           "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Profile portrait image path, HTTPS URL, or compressed data URL.",
+          "maxLength": 700000
         },
         "tagline": {
           "type": "string",
@@ -149,6 +154,7 @@
       },
       "required": [
         "displayName",
+        "avatarUrl",
         "tagline",
         "bio",
         "location",
@@ -189,13 +195,13 @@
       "schema": {
         "$ref": "#/entities/Work"
       },
-      "description": "Portfolio works (photography & graphic design) managed exclusively by the verified owner admin."
+      "description": "Portfolio works (photography, pamphlet, & graphic design) managed exclusively by the verified owner admin."
     },
     "/profile/{profileId}": {
       "schema": {
         "$ref": "#/entities/Profile"
       },
-      "description": "Portfolio owner biographical profile and CV highlights."
+      "description": "Portfolio owner biographical profile, editable portrait photo, and CV highlights."
     },
     "/admins/{adminId}": {
       "schema": {

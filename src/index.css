@@ -10,8 +10,8 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #F7F6F2;
-    color: #181715;
+    background-color: #0F0F0E;
+    color: #F5F2EB;
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -64,7 +64,7 @@ service cloud.firestore {
         ]) &&
         isValidString(data.title, 1, 120) &&
         isValidString(data.description, 1, 2000) &&
-        data.category in ['Fotografi', 'Desain Grafis', 'Seni Visual'] &&
+        data.category in ['Fotografi', 'Pamflet', 'Desain Grafis', 'Seni Visual'] &&
         isValidString(data.imageUrl, 1, 700000) &&
         isValidString(data.location, 0, 120) &&
         isValidString(data.year, 0, 20) &&
@@ -81,16 +81,17 @@ service cloud.firestore {
 
     function isValidProfile(data) {
       return data.keys().hasAll([
-          'displayName', 'tagline', 'bio', 'location',
+          'displayName', 'avatarUrl', 'tagline', 'bio', 'location',
           'email', 'instagram', 'education', 'experience',
           'skills', 'hobbies', 'updatedBy', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'displayName', 'tagline', 'bio', 'location',
+          'displayName', 'avatarUrl', 'tagline', 'bio', 'location',
           'email', 'instagram', 'education', 'experience',
           'skills', 'hobbies', 'updatedBy', 'updatedAt'
         ]) &&
         isValidString(data.displayName, 1, 100) &&
+        isValidString(data.avatarUrl, 0, 700000) &&
         isValidString(data.tagline, 1, 240) &&
         isValidString(data.bio, 1, 2000) &&
         isValidString(data.location, 0, 120) &&
@@ -154,7 +155,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         isAdmin() &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'tagline', 'bio', 'location',
+          'displayName', 'avatarUrl', 'tagline', 'bio', 'location',
           'email', 'instagram', 'education', 'experience',
           'skills', 'hobbies', 'updatedBy', 'updatedAt'
         ]);

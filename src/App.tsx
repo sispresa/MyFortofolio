@@ -16,8 +16,8 @@ import type { PortfolioProfile, PortfolioWork } from './types';
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
   const hash = window.location.hash.toLowerCase();
-  const pathname = window.location.pathname.toLowerCase();
-  return hash.startsWith('#/admin') || pathname === '/admin' || pathname === '/admin/';
+  const pathname = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  return hash.startsWith('#/admin') || pathname === '/admin' || pathname.endsWith('/admin');
 }
 
 function PortfolioApp() {
@@ -34,6 +34,16 @@ function PortfolioApp() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.location.pathname.toLowerCase().endsWith('/admin/')
+    ) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname.replace(/\/+$/, '') + window.location.hash
+      );
+    }
     const syncRoute = () => {
       setCurrentView(isAdminLocation() ? 'admin' : 'public');
     };
@@ -107,7 +117,7 @@ function PortfolioApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-[#181715]">
+    <div className="min-h-screen bg-[#0F0F0E] text-[#F5F2EB]">
       <TopBar
         brandName={profile.displayName}
         currentView={currentView}

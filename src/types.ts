@@ -1,9 +1,14 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type WorkCategory = 'Fotografi' | 'Desain Grafis' | 'Seni Visual';
+export type WorkCategory =
+  | 'Fotografi'
+  | 'Pamflet'
+  | 'Desain Grafis'
+  | 'Seni Visual';
 
 export const WORK_CATEGORIES: WorkCategory[] = [
   'Fotografi',
+  'Pamflet',
   'Desain Grafis',
   'Seni Visual',
 ];
@@ -22,6 +27,7 @@ export const VALIDATION_LIMITS = {
   DISPLAY_ORDER_MIN: 0,
   DISPLAY_ORDER_MAX: 10000,
   DISPLAY_NAME_MAX: 100,
+  AVATAR_URL_MAX: 700000,
   TAGLINE_MAX: 240,
   BIO_MAX: 2000,
   EMAIL_MAX: 150,
@@ -51,6 +57,7 @@ export interface PortfolioWork {
 
 export interface PortfolioProfile {
   displayName: string;
+  avatarUrl: string;
   tagline: string;
   bio: string;
   location: string;

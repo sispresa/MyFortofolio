@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   query,
   serverTimestamp,
@@ -186,8 +187,10 @@ export function subscribeProfile(
         return;
       }
       const data = snapshot.data();
+      const rawAvatar = typeof data.avatarUrl === 'string' ? data.avatarUrl.trim() : '';
       onData({
         displayName: String(data.displayName ?? DEFAULT_PROFILE.displayName),
+        avatarUrl: rawAvatar.length > 0 ? rawAvatar : DEFAULT_PROFILE.avatarUrl,
         tagline: String(data.tagline ?? DEFAULT_PROFILE.tagline),
         bio: String(data.bio ?? DEFAULT_PROFILE.bio),
         location: String(data.location ?? DEFAULT_PROFILE.location),
@@ -346,6 +349,9 @@ export async function saveProfile(
   try {
     await setDoc(doc(db, PROFILE_COLLECTION, MAIN_PROFILE_ID), {
       displayName,
+      avatarUrl: (profile.avatarUrl || DEFAULT_PROFILE.avatarUrl)
+        .trim()
+        .slice(0, VALIDATION_LIMITS.AVATAR_URL_MAX),
       tagline,
       bio,
       location: profile.location.trim().slice(0, VALIDATION_LIMITS.LOCATION_MAX),
@@ -388,4 +394,14 @@ export async function seedInitialPortfolio(authorUid: string): Promise<void> {
   }
 
   await saveProfile(DEFAULT_PROFILE, authorUid);
+}
+
+export async function checkProfileExists(): Promise<boolean> {
+  const path = `${PROFILE_COLLECTION}/${MAIN_PROFILE_ID}`;
+  try {
+    const snap = await getDoc(doc(db, PROFILE_COLLECTION, MAIN_PROFILE_ID));
+    return snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 }
