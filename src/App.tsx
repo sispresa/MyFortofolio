@@ -91,7 +91,7 @@ function PortfolioApp() {
       if (!active) return;
       setLoadingWorks(false);
       setLoadingProfile(false);
-    }, 4500);
+    }, 10000);
 
     const unsubWorks = subscribePublishedWorks(
       (works) => {
