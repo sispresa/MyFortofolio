@@ -1,5 +1,5 @@
 import { Camera } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface ResilientImageProps {
   src: string;
@@ -7,6 +7,7 @@ interface ResilientImageProps {
   className?: string;
   containerClassName?: string;
   fallbackTitle?: string;
+  loading?: 'eager' | 'lazy';
 }
 
 export function ResilientImage({
@@ -15,16 +16,21 @@ export function ResilientImage({
   className = 'w-full h-full object-cover',
   containerClassName = '',
   fallbackTitle,
+  loading = 'eager',
 }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
 
   if (!src || hasError) {
     return (
       <div
-        className={`w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F2F0EA] via-[#F7F6F2] to-[#E6E3DC] text-[#78746C] p-6 text-center ${containerClassName}`}
+        className={`w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#23211C] via-[#1B1916] to-[#141311] text-[#A8A298] p-6 text-center ${containerClassName}`}
       >
-        <Camera className="w-7 h-7 mb-2 text-[#9A958B]" strokeWidth={1.5} />
-        <p className="font-display text-lg font-medium text-[#181715] max-w-xs">
+        <Camera className="w-7 h-7 mb-2 text-[#D4AE60]/80" strokeWidth={1.5} />
+        <p className="font-display text-lg font-medium text-[#F5F2EB] max-w-xs">
           {fallbackTitle || alt}
         </p>
       </div>
@@ -35,6 +41,8 @@ export function ResilientImage({
     <img
       src={src}
       alt={alt}
+      loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       className={className}

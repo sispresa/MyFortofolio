@@ -33,7 +33,7 @@ export function TopBar({ brandName, currentView, onNavigateView }: TopBarProps) 
 
   return (
     <header className="sticky top-0 z-40 bg-[#0F0F0E]/92 backdrop-blur-md border-b border-[#262420]">
-      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-10 h-[72px] flex items-center justify-between gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-[72px] flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
           href="#/"
@@ -41,7 +41,7 @@ export function TopBar({ brandName, currentView, onNavigateView }: TopBarProps) 
             e.preventDefault();
             handleAnchorClick('beranda');
           }}
-          className="font-display text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#F5F2EB] whitespace-nowrap shrink-0"
+          className="font-display text-xl sm:text-[1.65rem] font-semibold tracking-tight text-[#F5F2EB] whitespace-nowrap shrink-0"
         >
           {brandName}
         </a>

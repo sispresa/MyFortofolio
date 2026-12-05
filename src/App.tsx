@@ -30,6 +30,7 @@ function PortfolioApp() {
   const [publishedWorks, setPublishedWorks] = useState<PortfolioWork[]>([]);
   const [loadingWorks, setLoadingWorks] = useState(true);
   const [profile, setProfile] = useState<PortfolioProfile>(DEFAULT_PROFILE);
+  const [loadingProfile, setLoadingProfile] = useState(true);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -84,28 +85,43 @@ function PortfolioApp() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
+    const safetyTimeout = window.setTimeout(() => {
+      if (!active) return;
+      setLoadingWorks(false);
+      setLoadingProfile(false);
+    }, 4500);
+
     const unsubWorks = subscribePublishedWorks(
       (works) => {
+        if (!active) return;
         setPublishedWorks(works);
         setLoadingWorks(false);
       },
       () => {
+        if (!active) return;
         setLoadingWorks(false);
       }
     );
 
     const unsubProfile = subscribeProfile(
       (nextProfile) => {
+        if (!active) return;
         if (nextProfile) {
           setProfile(nextProfile);
         }
+        setLoadingProfile(false);
       },
       () => {
-        // Keep DEFAULT_PROFILE if profile cannot be fetched
+        if (!active) return;
+        setLoadingProfile(false);
       }
     );
 
     return () => {
+      active = false;
+      window.clearTimeout(safetyTimeout);
       unsubWorks();
       unsubProfile();
     };
@@ -125,9 +141,13 @@ function PortfolioApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Display Firestore works once saved; show curated initial works when database is empty
-  const displayedWorks =
-    publishedWorks.length > 0 ? publishedWorks : INITIAL_WORKS;
+  // While Firestore is loading, keep works empty so old default images never flash before real data arrives.
+  // Only fall back to INITIAL_WORKS after Firestore confirms there are no saved works.
+  const displayedWorks = loadingWorks
+    ? []
+    : publishedWorks.length > 0
+      ? publishedWorks
+      : INITIAL_WORKS;
 
   const handleOpenWork = (workId: string) => {
     const idx = displayedWorks.findIndex((w) => w.id === workId);
@@ -156,6 +176,7 @@ function PortfolioApp() {
           profile={profile}
           works={displayedWorks}
           loadingWorks={loadingWorks}
+          loadingProfile={loadingProfile}
           onOpenWork={handleOpenWork}
         />
       )}
